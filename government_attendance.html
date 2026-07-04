@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Government Smart Attendance</title>
+
+<style>
+
+body{
+    font-family:Arial;
+    background:#eef2f7;
+    margin:0;
+    padding:10px;
+}
+
+.header{
+    background:#003366;
+    color:white;
+    padding:15px;
+    text-align:center;
+    font-size:22px;
+    border-radius:10px;
+    font-weight:bold;
+}
+
+.container{
+    background:white;
+    padding:15px;
+    margin-top:15px;
+    border-radius:10px;
+    box-shadow:0 0 10px gray;
+}
+
+input, select{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border-radius:5px;
+    border:1px solid gray;
+    font-size:16px;
+}
+
+button{
+    width:100%;
+    padding:14px;
+    margin-top:15px;
+    background:green;
+    color:white;
+    border:none;
+    border-radius:5px;
+    font-size:18px;
+    font-weight:bold;
+}
+
+.leavebtn{
+    background:orange;
+}
+
+.analytics{
+    margin-top:20px;
+    background:#dfefff;
+    padding:10px;
+    border-radius:10px;
+}
+
+table{
+    width:100%;
+    margin-top:20px;
+    border-collapse:collapse;
+    font-size:13px;
+}
+
+table, th, td{
+    border:1px solid gray;
+}
+
+th{
+    background:#003366;
+    color:white;
+}
+
+th, td{
+    padding:8px;
+    text-align:center;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">
+Government Smart Attendance System
+</div>
+
+<div class="container">
+
+<input type="text" id="aadhaar" placeholder="Aadhaar Number">
+
+<input type="text" id="empid" placeholder="Employee ID">
+
+<input type="text" id="name" placeholder="Employee Name">
+
+<select id="role">
+<option>Officer</option>
+<option>Manager</option>
+<option>Clerk</option>
+<option>Staff</option>
+</select>
+
+<button onclick="markAttendance()">
+Mark Attendance
+</button>
+
+<button class="leavebtn" onclick="applyLeave()">
+Apply Leave
+</button>
+
+<div class="analytics" id="analytics">
+Total Attendance: 0<br>
+Total Leaves: 0
+</div>
+
+<table id="attendanceTable">
+
+<tr>
+<th>Aadhaar</th>
+<th>ID</th>
+<th>Name</th>
+<th>Role</th>
+<th>Status</th>
+<th>Date</th>
+<th>Time</th>
+<th>GPS</th>
+</tr>
+
+</table>
+
+</div>
+
+<script>
+
+const OFFICE_LAT = 20.2961;
+const OFFICE_LON = 85.8245;
+
+window.onload = function(){
+    loadData();
+}
+
+function validateAadhaar(aadhaar){
+
+    return aadhaar.length == 12;
+}
+
+function isInsideOffice(lat, lon){
+
+    let diff1 = Math.abs(lat - OFFICE_LAT);
+    let diff2 = Math.abs(lon - OFFICE_LON);
+
+    return diff1 < 0.02 && diff2 < 0.02;
+}
+
+function markAttendance(){
+
+    let aadhaar = document.getElementById("aadhaar").value;
+    let empid = document.getElementById("empid").value;
+    let name = document.getElementById("name").value;
+    let role = document.getElementById("role").value;
+
+    if(aadhaar=="" || empid=="" || name==""){
+        alert("Fill all fields");
+        return;
+    }
+
+    if(!validateAadhaar(aadhaar)){
+        alert("Invalid Aadhaar Number");
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(function(position){
+
+        let lat = position.coords.latitude;
+        let lon = position.coords.longitude;
+
+        if(!isInsideOffice(lat, lon)){
+            alert("Outside Office Geo-Fence");
+            return;
+        }
+
+        let now = new Date();
+
+        let date = now.toLocaleDateString();
+        let time = now.toLocaleTimeString();
+
+        let data = JSON.parse(localStorage.getItem("attendance")) || [];
+
+        data.push({
+            aadhaar:aadhaar,
+            empid:empid,
+            name:name,
+            role:role,
+            status:"Present",
+            date:date,
+            time:time,
+            gps:lat.toFixed(4)+","+lon.toFixed(4)
+        });
+
+        localStorage.setItem("attendance", JSON.stringify(data));
+
+        loadData();
+
+        clearFields();
+
+    });
+
+}
+
+function applyLeave(){
+
+    let aadhaar = document.getElementById("aadhaar").value;
+    let empid = document.getElementById("empid").value;
+    let name = document.getElementById("name").value;
+    let role = document.getElementById("role").value;
+
+    let now = new Date();
+
+    let date = now.toLocaleDateString();
+    let time = now.toLocaleTimeString();
+
+    let data = JSON.parse(localStorage.getItem("attendance")) || [];
+
+    data.push({
+        aadhaar:aadhaar,
+        empid:empid,
+        name:name,
+        role:role,
+        status:"Leave",
+        date:date,
+        time:time,
+        gps:"-"
+    });
+
+    localStorage.setItem("attendance", JSON.stringify(data));
+
+    loadData();
+
+    clearFields();
+}
+
+function loadData(){
+
+    let table = document.getElementById("attendanceTable");
+
+    table.innerHTML = `
+    <tr>
+    <th>Aadhaar</th>
+    <th>ID</th>
+    <th>Name</th>
+    <th>Role</th>
+    <th>Status</th>
+    <th>Date</th>
+    <th>Time</th>
+    <th>GPS</th>
+    </tr>
+    `;
+
+    let data = JSON.parse(localStorage.getItem("attendance")) || [];
+
+    let attendanceCount = 0;
+    let leaveCount = 0;
+
+    data.forEach(item => {
+
+        if(item.status=="Present"){
+            attendanceCount++;
+        }else{
+            leaveCount++;
+        }
+
+        let row = table.insertRow();
+
+        row.insertCell(0).innerHTML = item.aadhaar;
+        row.insertCell(1).innerHTML = item.empid;
+        row.insertCell(2).innerHTML = item.name;
+        row.insertCell(3).innerHTML = item.role;
+        row.insertCell(4).innerHTML = item.status;
+        row.insertCell(5).innerHTML = item.date;
+        row.insertCell(6).innerHTML = item.time;
+        row.insertCell(7).innerHTML = item.gps;
+    });
+
+    document.getElementById("analytics").innerHTML =
+    `
+    Total Attendance: ${attendanceCount}<br>
+    Total Leaves: ${leaveCount}
+    `;
+}
+
+function clearFields(){
+
+    document.getElementById("aadhaar").value="";
+    document.getElementById("empid").value="";
+    document.getElementById("name").value="";
+}
+
+</script>
+
+</body>
+</html>
